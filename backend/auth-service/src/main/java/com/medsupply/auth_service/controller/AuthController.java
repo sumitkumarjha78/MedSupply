@@ -3,6 +3,7 @@ package com.medsupply.auth_service.controller;
 import com.medsupply.auth_service.dto.request.CreateStaffRequest;
 import com.medsupply.auth_service.dto.request.LoginRequest;
 import com.medsupply.auth_service.dto.request.RegisterRequest;
+import com.medsupply.auth_service.dto.request.RegisterSupplierRequest;
 import com.medsupply.auth_service.dto.response.AuthResponse;
 import com.medsupply.auth_service.dto.response.UserResponse;
 import com.medsupply.auth_service.service.AuthService;
@@ -24,6 +25,13 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    @PostMapping("/register/supplier")
+    public ResponseEntity<UserResponse> registerSupplier(
+            @Valid @RequestBody RegisterSupplierRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(authService.registerSupplier(request));
     }
 
     @PostMapping("/admin/users")

@@ -23,6 +23,9 @@ public class Inventory {
     @Column(name = "product_id", nullable = false, unique = true)
     private UUID productId;
 
+    @Column(name = "supplier_id")
+    private UUID supplierId;
+
     @Column(name = "available_quantity", nullable = false)
     private Integer availableQuantity;
 
@@ -35,6 +38,12 @@ public class Inventory {
     public Inventory(UUID productId, Integer availableQuantity) {
         this.productId = productId;
         this.availableQuantity = availableQuantity;
+    }
+
+    public Inventory(UUID productId, Integer availableQuantity, UUID supplierId) {
+        this.productId = productId;
+        this.availableQuantity = availableQuantity;
+        this.supplierId = supplierId;
     }
 
     @PrePersist
@@ -57,6 +66,14 @@ public class Inventory {
 
     public void setProductId(UUID productId) {
         this.productId = productId;
+    }
+
+    public UUID getSupplierId() {
+        return supplierId;
+    }
+
+    public void setSupplierId(UUID supplierId) {
+        this.supplierId = supplierId;
     }
 
     public Integer getAvailableQuantity() {

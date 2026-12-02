@@ -10,17 +10,20 @@ public class InventoryResponse {
 
     private UUID id;
     private UUID productId;
+    private UUID supplierId;
     private Integer availableQuantity;
     private Instant updatedAt;
 
     public InventoryResponse(
             UUID id,
             UUID productId,
+            UUID supplierId,
             Integer availableQuantity,
             Instant updatedAt) {
 
         this.id = id;
         this.productId = productId;
+        this.supplierId = supplierId;
         this.availableQuantity = availableQuantity;
         this.updatedAt = updatedAt;
     }
@@ -29,6 +32,7 @@ public class InventoryResponse {
         return new InventoryResponse(
                 inventory.getId(),
                 inventory.getProductId(),
+                inventory.getSupplierId(),
                 inventory.getAvailableQuantity(),
                 inventory.getUpdatedAt()
         );
@@ -40,6 +44,10 @@ public class InventoryResponse {
 
     public UUID getProductId() {
         return productId;
+    }
+
+    public UUID getSupplierId() {
+        return supplierId;
     }
 
     public Integer getAvailableQuantity() {

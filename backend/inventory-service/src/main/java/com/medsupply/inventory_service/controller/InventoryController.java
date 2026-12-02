@@ -5,6 +5,7 @@ import com.medsupply.inventory_service.dto.request.*;
 import com.medsupply.inventory_service.dto.response.InventoryResponse;
 import com.medsupply.inventory_service.service.InventoryService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -27,10 +28,12 @@ public class InventoryController {
     // 1. Initialize inventory
     @PostMapping
     public ResponseEntity<InventoryResponse> createInventory(
-            @Valid @RequestBody InventoryRequest request) {
+            @Valid @RequestBody InventoryRequest request,
+            HttpServletRequest httpRequest) {
 
         InventoryResponse response =
-                inventoryService.createInventory(request);
+                inventoryService.createInventory(
+                        request, role(httpRequest), userId(httpRequest));
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -58,10 +61,12 @@ public class InventoryController {
     @PutMapping("/{productId}")
     public ResponseEntity<InventoryResponse> updateInventory(
             @PathVariable UUID productId,
-            @Valid @RequestBody InventoryUpdateRequest request) {
+            @Valid @RequestBody InventoryUpdateRequest request,
+            HttpServletRequest httpRequest) {
 
         return ResponseEntity.ok(
-                inventoryService.updateInventory(productId, request)
+                inventoryService.updateInventory(
+                        productId, request, role(httpRequest), userId(httpRequest))
         );
     }
 
@@ -87,5 +92,17 @@ public class InventoryController {
         );
 
         return ResponseEntity.ok(response);
+    }
+
+    private String role(HttpServletRequest request) {
+        return request.getHeader("X-User-Role");
+    }
+
+    private UUID userId(HttpServletRequest request) {
+        String raw = request.getHeader("X-User-Id");
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        return UUID.fromString(raw.trim());
     }
 }
