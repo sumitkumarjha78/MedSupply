@@ -14,6 +14,8 @@ public class InventoryRequest {
     @PositiveOrZero(message = "Quantity cannot be negative")
     private Integer quantity;
 
+    private UUID supplierId;
+
     public UUID getProductId() {
         return productId;
     }
@@ -28,5 +30,13 @@ public class InventoryRequest {
 
     public void setQuantity(Integer quantity) {
         this.quantity = quantity;
+    }
+
+    public UUID getSupplierId() {
+        return supplierId;
+    }
+
+    public void setSupplierId(UUID supplierId) {
+        this.supplierId = supplierId;
     }
 }

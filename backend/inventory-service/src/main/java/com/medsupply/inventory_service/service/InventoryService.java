@@ -1,31 +1,50 @@
 
 package com.medsupply.inventory_service.service;
 
+import com.medsupply.inventory_service.client.SupplierVerificationClient;
 import com.medsupply.inventory_service.dto.request.*;
 import com.medsupply.inventory_service.dto.response.InventoryResponse;
+import com.medsupply.inventory_service.dto.response.SupplierVerificationResponse;
 import com.medsupply.inventory_service.entity.Inventory;
 import com.medsupply.inventory_service.exception.*;
 import com.medsupply.inventory_service.repository.InventoryRepository;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class InventoryService {
 
     private final InventoryRepository inventoryRepository;
+    private final SupplierVerificationClient supplierVerificationClient;
+
+    @Autowired
+    public InventoryService(
+            InventoryRepository inventoryRepository,
+            SupplierVerificationClient supplierVerificationClient) {
+        this.inventoryRepository = inventoryRepository;
+        this.supplierVerificationClient = supplierVerificationClient;
+    }
 
     public InventoryService(InventoryRepository inventoryRepository) {
-        this.inventoryRepository = inventoryRepository;
+        this(inventoryRepository, null);
     }
 
     // 1. Initialize inventory
     @Transactional
     public InventoryResponse createInventory(InventoryRequest request) {
+        return createInventory(request, null, null);
+    }
+
+    @Transactional
+    public InventoryResponse createInventory(
+            InventoryRequest request, String role, UUID userId) {
 
         if (inventoryRepository.existsByProductId(request.getProductId())) {
             throw new DuplicateInventoryException(
@@ -33,9 +52,11 @@ public class InventoryService {
             );
         }
 
+        UUID supplierId = resolveSupplierId(request.getSupplierId(), role, userId);
         Inventory inventory = new Inventory(
                 request.getProductId(),
-                request.getQuantity()
+                request.getQuantity(),
+                supplierId
         );
 
         try {
@@ -75,6 +96,15 @@ public class InventoryService {
     public InventoryResponse updateInventory(
             UUID productId,
             InventoryUpdateRequest request) {
+        return updateInventory(productId, request, null, null);
+    }
+
+    @Transactional
+    public InventoryResponse updateInventory(
+            UUID productId,
+            InventoryUpdateRequest request,
+            String role,
+            UUID userId) {
 
         Inventory inventory = inventoryRepository
                 .findByProductIdForUpdate(productId)
@@ -82,6 +112,8 @@ public class InventoryService {
                         "Inventory not found for product: " + productId
                 ));
 
+        inventory.setSupplierId(resolveSupplierIdForUpdate(
+                inventory.getSupplierId(), null, role, userId));
         inventory.setAvailableQuantity(request.getQuantity());
 
         Inventory updated = inventoryRepository.save(inventory);
@@ -135,5 +167,66 @@ public class InventoryService {
         Inventory savedInventory = inventoryRepository.save(inventory);
 
         return InventoryResponse.fromEntity(savedInventory);
+    }
+
+    private UUID resolveSupplierId(UUID requestedSupplierId, String role, UUID userId) {
+        if ("SUPPLIER".equals(role)) {
+            if (userId == null) {
+                throw new ForbiddenOperationException(
+                        "Authenticated supplier user id is required");
+            }
+            requireVerifiedSupplier(userId);
+            return userId;
+        }
+        if (role != null && !Set.of("ADMIN", "INVENTORY_MANAGER").contains(role)) {
+            throw new ForbiddenOperationException(
+                    "Only ADMIN, INVENTORY_MANAGER or SUPPLIER accounts may manage inventory");
+        }
+        if (requestedSupplierId != null) {
+            requireVerifiedSupplier(requestedSupplierId);
+            return requestedSupplierId;
+        }
+        return null;
+    }
+
+    private UUID resolveSupplierIdForUpdate(
+            UUID existingSupplierId, UUID requestedSupplierId, String role, UUID userId) {
+        if ("SUPPLIER".equals(role)) {
+            if (userId == null) {
+                throw new ForbiddenOperationException(
+                        "Authenticated supplier user id is required");
+            }
+            if (existingSupplierId != null && !existingSupplierId.equals(userId)) {
+                throw new ForbiddenOperationException(
+                        "Suppliers may only update their own inventory");
+            }
+            requireVerifiedSupplier(userId);
+            return userId;
+        }
+        if (role != null && !Set.of("ADMIN", "INVENTORY_MANAGER").contains(role)) {
+            throw new ForbiddenOperationException(
+                    "Only ADMIN, INVENTORY_MANAGER or SUPPLIER accounts may manage inventory");
+        }
+        if (requestedSupplierId != null) {
+            requireVerifiedSupplier(requestedSupplierId);
+            return requestedSupplierId;
+        }
+        return existingSupplierId;
+    }
+
+    private void requireVerifiedSupplier(UUID supplierUserId) {
+        if (supplierVerificationClient == null) {
+            throw new ExternalServiceException("Supplier verification is not configured");
+        }
+        SupplierVerificationResponse verification =
+                supplierVerificationClient.verify(supplierUserId);
+        if (!verification.verified()) {
+            String missing = verification.missingRequirementCodes() == null
+                    ? ""
+                    : String.join(", ", verification.missingRequirementCodes());
+            throw new SupplierNotVerifiedException(
+                    "Supplier is not compliance verified (status: " + verification.status()
+                            + (missing.isBlank() ? "" : "; outstanding: " + missing) + ")");
+        }
     }
 }

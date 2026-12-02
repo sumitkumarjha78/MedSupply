@@ -32,6 +32,9 @@ public class Product {
     @Column(nullable = false, length = 100)
     private String category;
 
+    @Column(name = "supplier_id")
+    private UUID supplierId;
+
     @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
 

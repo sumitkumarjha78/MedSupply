@@ -13,6 +13,7 @@ public record ProductResponse(
         BigDecimal unitPrice,
         String unitOfMeasurement,
         Boolean active,
+        UUID supplierId,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {}

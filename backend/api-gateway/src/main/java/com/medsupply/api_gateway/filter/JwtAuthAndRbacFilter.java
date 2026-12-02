@@ -116,23 +116,40 @@ public class JwtAuthAndRbacFilter implements GlobalFilter, Ordered {
             return "ADMIN".equals(role);
         }
 
-        // Products: GET -> all roles; POST/PUT/DELETE -> ADMIN only
+        // Products: GET -> all roles; POST/PUT -> ADMIN or SUPPLIER; DELETE -> ADMIN only
         if (path.startsWith("/api/products")) {
             if (method == HttpMethod.GET) {
-                return Set.of("ADMIN", "INVENTORY_MANAGER", "HOSPITAL_BUYER").contains(role);
+                return Set.of("ADMIN", "INVENTORY_MANAGER", "HOSPITAL_BUYER",
+                        "SUPPLIER", "COMPLIANCE_OFFICER").contains(role);
+            }
+            if (method == HttpMethod.POST || method == HttpMethod.PUT) {
+                return Set.of("ADMIN", "SUPPLIER").contains(role);
             }
             return "ADMIN".equals(role);
         }
 
-        // Inventory: GET -> all roles; POST/PUT -> ADMIN or INVENTORY_MANAGER
+        // Inventory: GET -> all roles; POST/PUT -> ADMIN, INVENTORY_MANAGER or SUPPLIER
         if (path.startsWith("/api/inventory")) {
             if (method == HttpMethod.GET) {
-                return Set.of("ADMIN", "INVENTORY_MANAGER", "HOSPITAL_BUYER").contains(role);
+                return Set.of("ADMIN", "INVENTORY_MANAGER", "HOSPITAL_BUYER",
+                        "SUPPLIER", "COMPLIANCE_OFFICER").contains(role);
             }
             if (method == HttpMethod.POST || method == HttpMethod.PUT) {
-                return Set.of("ADMIN", "INVENTORY_MANAGER").contains(role);
+                return Set.of("ADMIN", "INVENTORY_MANAGER", "SUPPLIER").contains(role);
             }
             return false;
+        }
+
+        // Supplier self-service and compliance review
+        if (path.startsWith("/api/suppliers")) {
+            if (path.startsWith("/api/suppliers/reviews")) {
+                return Set.of("ADMIN", "COMPLIANCE_OFFICER").contains(role);
+            }
+            if (path.startsWith("/api/suppliers/documents/")
+                    && path.endsWith("/download")) {
+                return Set.of("SUPPLIER", "COMPLIANCE_OFFICER", "ADMIN").contains(role);
+            }
+            return "SUPPLIER".equals(role);
         }
 
         // Orders: POST/GET/PATCH -> HOSPITAL_BUYER or ADMIN

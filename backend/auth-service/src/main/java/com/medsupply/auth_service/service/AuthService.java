@@ -4,6 +4,7 @@ import com.medsupply.auth_service.config.JwtUtil;
 import com.medsupply.auth_service.dto.request.CreateStaffRequest;
 import com.medsupply.auth_service.dto.request.LoginRequest;
 import com.medsupply.auth_service.dto.request.RegisterRequest;
+import com.medsupply.auth_service.dto.request.RegisterSupplierRequest;
 import com.medsupply.auth_service.dto.response.AuthResponse;
 import com.medsupply.auth_service.dto.response.HospitalResponse;
 import com.medsupply.auth_service.dto.response.UserResponse;
@@ -75,6 +76,31 @@ public class AuthService {
     }
 
     @Transactional
+    public UserResponse registerSupplier(RegisterSupplierRequest request) {
+        if (!request.password().equals(request.confirmPassword())) {
+            throw new IllegalArgumentException("Password and confirm password do not match");
+        }
+
+        String normalizedEmail = request.email().trim().toLowerCase();
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new DuplicateEmailException("Email already registered: " + normalizedEmail);
+        }
+
+        String firstName = request.contactFirstName().trim();
+        String lastName = request.contactLastName().trim();
+        String fullName = firstName + " " + lastName;
+
+        User savedUser = userRepository.save(new User(
+                fullName,
+                normalizedEmail,
+                passwordEncoder.encode(request.password()),
+                Role.SUPPLIER
+        ));
+
+        return toUserResponse(savedUser, null);
+    }
+
+    @Transactional
     public UserResponse createStaffUser(String authHeader, CreateStaffRequest request) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             throw new InvalidCredentialsException("Missing or invalid Authorization header");
@@ -87,8 +113,9 @@ public class AuthService {
             throw new InvalidCredentialsException("Only ADMIN users can create staff accounts");
         }
 
-        if (request.role() != Role.ADMIN && request.role() != Role.INVENTORY_MANAGER) {
-            throw new IllegalArgumentException("Staff role must be ADMIN or INVENTORY_MANAGER");
+        if (request.role() == Role.SUPPLIER || request.role() == Role.HOSPITAL_BUYER) {
+            throw new IllegalArgumentException(
+                    "Staff role must be ADMIN, INVENTORY_MANAGER or COMPLIANCE_OFFICER");
         }
 
         String normalizedEmail = request.email().trim().toLowerCase();

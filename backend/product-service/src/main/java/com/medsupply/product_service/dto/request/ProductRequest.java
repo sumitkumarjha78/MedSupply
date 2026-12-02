@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 public record ProductRequest(
         @NotBlank(message = "Product name is required")
@@ -25,5 +26,7 @@ public record ProductRequest(
         @NotBlank(message = "Unit of measurement is required")
         String unitOfMeasurement,
 
-        Boolean active
+        Boolean active,
+
+        UUID supplierId
 ) {}
